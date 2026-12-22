@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Speak Bollese</title>
+<meta name="description" content="Learn Bollese, the language of the Bolle in Deep Void Megastructure Showcase. Short interactive lessons and a full lexicon.">
+<meta name="theme-color" content="#191715">
+<meta property="og:title" content="Speak Bollese">
+<meta property="og:description" content="Short lessons in the language of the Bolle, from Deep Void Megastructure Showcase.">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Bebas+Neue&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<link rel="modulepreload" href="js/app.js">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="bolle" viewBox="-20 -10 770 1020">
+    <g class="feelers" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round">
+      <path stroke-width="17" d="M307 218 275 70 228 12 165 8 100 55 48 135"/><path stroke-width="11" d="M48 135 15 245 3 360 8 490"/><path stroke-width="6" d="M8 490 35 600 70 685"/>
+      <path stroke-width="17" d="M418 218 450 70 500 15 568 15 625 60 685 150"/><path stroke-width="11" d="M685 150 718 240 730 370 722 490"/><path stroke-width="6" d="M722 490 700 660 663 772"/>
+    </g>
+    <path class="cloak" d="M362 172 300 203 275 228 218 315 190 435 205 460 192 485 207 545 135 598 128 655 150 677 160 672 130 790 105 885 113 942 125 915 136 972 168 940 186 1000 222 956 250 1004 281 962 318 1000 352 958 392 1006 420 962 458 996 486 954 520 1002 548 950 580 984 597 915 612 938 620 925 600 800 565 648 594 672 583 625 525 558 517 485 512 465 537 437 508 320 448 228 425 205Z"/>
+    <path class="hood" d="M362 172 300 203 275 228 218 315 190 435 205 460 262 372 362 330 466 372 512 465 537 437 508 320 448 228 425 205Z"/>
+    <path class="wrap" d="M205 460 262 482 362 500 462 482 512 465 525 558 440 590 362 600 280 590 207 545 192 485Z"/>
+    <g class="eyes"><circle cx="291" cy="411" r="20"/><circle cx="436" cy="411" r="20"/></g>
+  </symbol>
+</svg>
+<a class="skip" href="#app">Skip to content</a>
+<canvas id="crawl" aria-hidden="true"></canvas>
+<header class="top" id="top">
+  <a class="mark" href="#/">Speak Bollese</a>
+  <nav aria-label="Main"><a href="#/" data-nav="home">Lessons</a><a href="#/lexicon" data-nav="lexicon">Lexicon</a></nav>
+</header>
+<main id="app" tabindex="-1"><noscript><p class="note">This site needs JavaScript to run the lessons.</p></noscript></main>
+<footer class="foot" id="foot"></footer>
+<dialog id="ask"><p id="ask-text"></p><div class="row"><button class="btn iron" value="no" id="ask-no"></button><button class="btn" value="yes" id="ask-yes"></button></div></dialog>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
