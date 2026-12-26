@@ -1,6 +1,7 @@
 // Pure lesson logic. No DOM in here, so node can test it.
 import { LEXICON, DERIVED, MARKERS, SENTENCES, ALL } from './lexicon.js';
 import { LESSONS } from './course.js';
+import { TALKS, words as split } from './talks.js';
 
 export function shuffle(list, rnd = Math.random) {
   const a = [...list];
@@ -53,6 +54,16 @@ export const make = {
     const rest = SENTENCES.filter((x) => x.id !== s.id && x.form.length !== s.form.length);
     return { type: 'read', sentence: s.id, options: shuffle([s, ...[...shuffle(same, rnd), ...shuffle(rest, rnd)].slice(0, 2)], rnd).map((x) => x.id) };
   },
+  talk(id, turn, rnd) {
+    const t = TALKS[id][turn], step = { type: 'talk', talk: id, turn, mode: t.mode };
+    if (t.mode === 'pick') step.options = shuffle([t.ok[0], ...t.no], rnd);
+    if (t.mode === 'build') {
+      const need = split(t.ok[0]);
+      const spare = [...new Set(TALKS[id].slice(0, turn + 1).flatMap((x) => [x.says, ...x.ok, ...(x.no || [])]).flatMap(split))].filter((f) => !need.includes(f));
+      step.tiles = shuffle([...need, ...shuffle(spare, rnd).slice(0, 4)], rnd);
+    }
+    return step;
+  },
   repeat: () => ({ type: 'repeat', word: 'laughing' }),
 };
 
@@ -64,6 +75,10 @@ export function check(step, answer) {
     case 'type': return clean(answer) === clean(ALL.get(step.word).form);
     case 'repeat': return /^(chi){3,}$/.test(clean(answer));
     case 'build': return answer.join(' ') === SENTENCES.find((s) => s.id === step.sentence).form.join(' ');
+    case 'talk': {
+      const said = clean(Array.isArray(answer) ? answer.join('.') : answer);
+      return TALKS[step.talk][step.turn].ok.some((o) => clean(o) === said);
+    }
     default: return true;
   }
 }
@@ -72,6 +87,7 @@ const hasTwin = (w) => w.derived || !w.marker && LEXICON.some((o) => o.id !== w.
 
 export function buildLesson(id, rnd = Math.random) {
   const L = LESSONS.find((l) => l.id === id);
+  if (L.talk) return TALKS[id].map((_, i) => make.talk(id, i, rnd));
   const at = LESSONS.indexOf(L);
   const known = new Set(LESSONS.slice(0, at + 1).flatMap((l) => [...l.words, ...(l.built || [])]));
   const words = L.words.map((w) => ALL.get(w));
@@ -96,12 +112,15 @@ export function buildLesson(id, rnd = Math.random) {
   return steps;
 }
 
-export function buildReview(ids, knownIds, rnd = Math.random) {
+export function buildReview(ids, knownIds, rnd = Math.random, talks = []) {
   const known = new Set(knownIds);
   const ws = shuffle(ids.filter((i) => ALL.has(i)).map((i) => ALL.get(i)), rnd).slice(0, 12);
   const steps = [];
   const plain = ws.filter((w) => !w.marker);
   if (plain.length >= 4) steps.push(make.pairs(plain, rnd));
   ws.forEach((w, i) => steps.push(hasTwin(w) && i % 2 ? make.lever(w, rnd) : [make.word, make.type, make.meaning][w.marker ? 0 : i % 3](w, known, rnd)));
+  // Finish on two lines from conversations already had.
+  const turns = talks.filter((t) => TALKS[t]).flatMap((t) => TALKS[t].map((_, i) => [t, i]));
+  shuffle(turns, rnd).slice(0, 2).forEach(([t, i]) => steps.push(make.talk(t, i, rnd)));
   return steps;
 }

@@ -166,3 +166,13 @@ dialog { margin: auto; max-width: min(27rem, calc(100vw - 2rem)); padding: 2rem;
   @supports (animation-timeline: scroll()) { .gear { animation: turn linear both; animation-timeline: scroll(root); } .g2 { animation-direction: reverse; } }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* conversations */
+.talk { display: grid; gap: .5rem; margin-bottom: 1.5rem; }
+.line { display: flex; gap: .8rem; align-items: baseline; color: var(--tan); } .line .bol { font-size: 1.35rem; } .who { min-width: 3.2rem; font-size: .95rem; }
+.line.you { padding-bottom: .7rem; border-bottom: 1px solid var(--seam); margin-bottom: .4rem; }
+.speaks { display: flex; align-items: center; gap: 1.4rem; margin-top: .3rem; } .speaker { flex: none; width: 92px; padding: 8px; background: #57524a; box-shadow: inset 0 0 0 2px var(--pit); }
+.speaks .bol { font-size: clamp(2.3rem, 5vw, 3.4rem); line-height: 1; } .speaks .sub { display: block; min-height: 44px; padding-top: .5rem; } .speaks [hidden] { display: none; }
+.replies { margin-top: 1.2rem; }
+@media (max-width: 767px) { .speaker { width: 72px; } .speaks { gap: 1rem; } }
+@media (max-width: 767px) { .talk ~ .tray { min-height: 60px; margin-top: .75rem; } .talk ~ .bank .tile, .talk ~ .tray .tile { min-height: 46px; padding: .3rem .7rem; } .talk ~ .bank .bol, .talk ~ .tray .bol { font-size: 1.6rem; } }
