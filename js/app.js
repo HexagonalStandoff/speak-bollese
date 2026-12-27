@@ -1,6 +1,6 @@
 import { LEXICON, MARKERS, SENTENCES, ALL } from './lexicon.js';
 import { UNITS, LESSONS } from './course.js';
-import { buildLesson, buildReview, check, label } from './engine.js';
+import { buildLesson, buildReview, check, label, shape } from './engine.js';
 import { TALKS } from './talks.js';
 import * as store from './store.js';
 import { setCrawl, clearCrawl, crawls } from './centipede.js';
@@ -26,11 +26,13 @@ function bolle(cls, title) {
   const s = t.content.firstChild; if (title) s.setAttribute('aria-label', title);
   return s;
 }
+const frag = (...kids) => { const f = new DocumentFragment(); f.append(...kids); return f; };
 const count = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 const word = (form, cls = '') => h('span', { class: `bol ${cls}`, translate: 'no' }, form);
 /** Markers are easy to miss by ear, so they get names for screen readers. */
-const NAMES = { '-': ' minus', '+': ' plus', '^': ' present mark', '<': ' past mark', '>': ' future mark', '@': ' agent mark', '%': 'job mark ' };
-const spoken = (f) => f.replace(/[-+^<>@%]/g, (m) => NAMES[m]);
+const NAMES = { '-': ' minus', '+': ' plus', '^': ' present mark', '<': ' past mark', '>': ' future mark', '@': ' agent mark', '%': 'percent ' };
+const SOLO = { '.': 'full stop', '!': 'exclamation mark', '?': 'question mark' };
+const spoken = (f) => SOLO[f] || f.replace(/[-+^<>@%]/g, (m) => NAMES[m]);
 
 function hatch({ open = false, eyes = false, turn = 0, extra } = {}) {
   return h('span', { class: `hatch${open ? ' open' : ''}`, 'aria-hidden': 'true', style: { '--turn': `${turn}deg` } },
@@ -124,7 +126,7 @@ function lexicon() {
   function draw() {
     const q = input.value.trim().toLowerCase();
     const hit = all.filter((w) => !q || w.form.toLowerCase().includes(q) || w.en.some((e) => e.toLowerCase().includes(q)));
-    tally.textContent = q ? count(hit.length, 'match', 'matches') : `${LEXICON.length} words and ${MARKERS.length} markers`;
+    tally.textContent = q ? count(hit.length, 'match', 'matches') : `${LEXICON.length} words, plus marks, vowels and endings`;
     list.replaceChildren(...(hit.length ? heads.map((s) => { const ws = hit.filter((w) => w.section === s); return ws.length ? h('section', {}, h('h2', {}, s), h('ul', {}, ws.map(row))) : ''; })
       : [h('div', { class: 'empty' }, h('p', {}, `No word matches "${input.value.trim()}".`), h('p', { class: 'sub' }, 'Search in English or Bollese. Markers count, so "nah" finds both Nah and %Nah.'), h('button', { class: 'btn iron', onclick: () => { input.value = ''; draw(); input.focus(); } }, 'Show every word'))]));
   }
@@ -136,10 +138,10 @@ function lexicon() {
     list,
     h('section', { class: 'rules plate' }, h('h2', {}, 'How words are built'),
       h('div', { class: 'rule-grid' },
-        h('div', {}, h('h3', {}, 'Time goes after'), h('ul', {}, ex('Kak^', 'killing'), ex('Kak<', 'killed'), ex('Kak>', 'will kill'))),
-        h('div', {}, h('h3', {}, 'The doer goes after'), h('ul', {}, ex('Kak@', 'killer'))),
-        h('div', {}, h('h3', {}, 'The job goes before'), h('ul', {}, ex('%Sah', 'scout'))),
-        h('div', {}, h('h3', {}, 'Sounds stretch'), h('ul', {}, ex('Chi', 'laughing'), ex('ChiChiChi', 'laughing for longer')))))));
+        h('div', {}, h('h3', {}, 'Time goes last'), h('ul', {}, ex('Kak^', 'killing'), ex('Kak<', 'killed'), ex('Kak>', 'will kill'), ex('Sah+>', 'will go'))),
+        h('div', {}, h('h3', {}, 'Doers and tasks'), h('ul', {}, ex('Kak@', 'killer'), ex('%Tak', 'throwing task'), ex('%Tak Sak', 'the task of throwing the spear'))),
+        h('div', {}, h('h3', {}, 'Tone is in the word'), h('ul', {}, ex('Fim', 'relaxed and friendly'), ex('Gok', 'angry and mean'))),
+        h('div', {}, h('h3', {}, 'Order is free'), h('ul', {}, ex('Bah+ Fim.', 'you are a friend'), ex('Fim Bah+.', 'you are a friend')))))));
 }
 
 /* ---------- lessons ---------- */
@@ -162,15 +164,16 @@ function run(steps, { title, after }) {
     const step = queue.shift(); let answer = null, settled = false;
     say.replaceChildren(); say.parentNode.className = 'verdict';
     const w = step.word && ALL.get(step.word), line = step.sentence && SENTENCES.find((s) => s.id === step.sentence);
-    const turn = step.type === 'talk' && TALKS[step.talk][step.turn];
-    const passive = step.type === 'intro' || step.type === 'poster';
+    const chat = step.talk && TALKS[step.talk], turn = step.type === 'talk' && chat.turns[step.turn];
+    const noun = w && ({ mark: 'mark', mood: 'mark', vowel: 'middle vowel', ending: 'last letter' }[w.kind] || 'word');
+    const passive = ['intro', 'poster', 'rule', 'setup', 'end'].includes(step.type);
     const set = (a) => { answer = a; act.disabled = a == null || a === '' || (Array.isArray(a) && !a.length); };
-    act.textContent = passive ? 'Continue' : 'Check'; act.disabled = !passive;
+    act.textContent = step.type === 'setup' ? 'Start talking' : passive ? 'Continue' : 'Check'; act.disabled = !passive;
 
     const settle = (right, text, sub) => {
       settled = true; done += right ? 1 : 0;
       if (w) { seen.add(w.id); if (!right) missed.add(w.id); }
-      if (!right) { slips++; queue.push(step); }
+      if (!right) { slips++; if (turn) queue.unshift({ ...step, again: true }); else queue.push(step); }
       say.replaceChildren(h('strong', {}, right ? 'Correct.' : 'Not quite.'), ' ', text || '', sub ? h('span', { class: 'sub' }, sub) : '');
       say.parentNode.className = `verdict ${right ? 'right' : 'wrong'}`;
       act.textContent = 'Continue'; act.disabled = false;
@@ -179,13 +182,16 @@ function run(steps, { title, after }) {
     };
     const submit = () => {
       if (act.disabled) return;
-      if (passive) { done++; return next(); }
+      if (passive) { if (w) seen.add(w.id); done++; return next(); }
       if (settled) return next();
       const right = check(step, answer);
       panel.querySelectorAll('.opt').forEach((o) => { if (check(step, o.dataset.v)) o.classList.add('is-right'); else if (o.dataset.v === answer) o.classList.add('is-wrong'); });
-      if (w && step.type !== 'repeat') settle(right, [word(w.form), ` is "${label(w)}".`].reduce((f, x) => (f.append(x), f), new DocumentFragment()), right ? '' : 'It will come up again before the end.');
-      else if (turn) settle(right, [word(turn.ok[0]), ` ${turn.means}`].reduce((f, x) => (f.append(x), f), new DocumentFragment()), `It said: ${turn.en}${right ? '' : ' You will get another go at this.'}`);
-      else if (line) settle(right, [word(line.form.join('. ') + '.'), ` ${line.en}`].reduce((f, x) => (f.append(x), f), new DocumentFragment()), right ? '' : 'It will come up again before the end.');
+      const later = right ? '' : 'It will come up again before the end.';
+      if (step.type === 'mood') settle(right, `That mark means ${label(w).toLowerCase()}.`, later);
+      else if (step.type === 'feel') settle(right, frag(word(ALL.get(step.options.find((o) => check(step, o))).form), ` has ${step.vowel} in the middle and ${step.end} at the end.`), later);
+      else if (w && step.type !== 'repeat') settle(right, frag(word(w.form), ` is "${label(w)}".`), later);
+      else if (turn) settle(right, frag(word(turn.ok[0]), ` ${turn.means}`), right ? '' : 'Try that line again.');
+      else if (line) settle(right, frag(word(line.line), ` ${line.en}`), later);
       else settle(right, right ? 'As long as you like.' : 'Repeat Chi at least three times, like ChiChiChi.');
     };
     act.onclick = submit;
@@ -199,11 +205,12 @@ function run(steps, { title, after }) {
       return box;
     };
     const big = (f) => h('p', { class: 'big' }, h('span', { class: 'bol', translate: 'no', role: 'text', 'aria-label': spoken(f) }, f));
+    const bubbles = (t) => [h('li', {}, word(t.says), h('span', { class: 'sub' }, t.en)), h('li', { class: 'you' }, word(t.ok[0]), h('span', { class: 'sub' }, `You: ${t.means}`))];
     const writer = (markers) => {
         const input = h('input', { id: 'answer', type: 'text', autocomplete: 'off', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'done', oninput: () => set(input.value.trim()) });
         const put = (m) => { const a = input.selectionStart ?? input.value.length, b = input.selectionEnd ?? a; input.setRangeText(m, a, b, 'end'); set(input.value.trim()); input.focus(); };
         return [h('div', { class: 'field' }, h('label', { for: 'answer' }, 'Your answer'), input),
-          markers && h('div', { class: 'keys', role: 'group', 'aria-label': 'Marker keys' }, ['-', '+', '^', '<', '>', '@', '%'].map((m) => h('button', { class: 'key bol', 'aria-label': spoken(m).trim(), onclick: () => put(m) }, m)))];
+          markers && h('div', { class: 'keys', role: 'group', 'aria-label': 'Marker keys' }, ['-', '+', '^', '<', '>', '@', '%'].map((m) => h('button', { class: 'key bol', type: 'button', 'aria-label': spoken(m).trim(), onclick: () => put(m) }, m)))];
     };
     const builder = () => {
         const tray = h('div', { class: 'tray', 'aria-label': 'Your line', role: 'group' }), bank = h('div', { class: 'bank', role: 'group', 'aria-label': 'Words to use' });
@@ -213,17 +220,17 @@ function run(steps, { title, after }) {
     };
     let view;
     switch (step.type) {
-      case 'intro': view = [head(w.marker ? 'New marker' : 'New word'), big(w.form), h('p', { class: 'means' }, label(w)), w.note && h('p', { class: 'sub' }, w.note)]; break;
-      case 'meaning': view = [head('What does this mean?'), big(w.form), opts(step.options, (v) => label(ALL.get(v)))]; break;
-      case 'word': view = [head(w.marker ? `Which marker means "${label(w)}"?` : `How do you say "${label(w)}"?`), opts(step.options, (v) => word(ALL.get(v).form), 'words')]; break;
+      case 'intro': view = [head(`New ${noun}`), big(w.form), h('p', { class: 'means' }, label(w)), w.note && h('p', { class: 'sub' }, w.note)]; break;
+      case 'meaning': view = [head(noun === 'word' ? 'What does this mean?' : `What does this ${noun} mean?`), big(w.form), opts(step.options, (v) => label(ALL.get(v)))]; break;
+      case 'word': view = [head(noun !== 'word' ? `Which ${noun} means "${label(w)}"?` : `How do you say "${label(w)}"?`), opts(step.options, (v) => word(ALL.get(v).form), 'words')]; break;
       case 'lever': view = [head(`Which one is "${label(w)}"?`), h('p', { class: 'sub' }, 'Same sound. The mark decides.'), opts(step.options, (v) => word(v), 'words')]; break;
-      case 'read': view = [head('What does this line say?'), big(line.form.join('. ') + '.'), opts(step.options, (v) => SENTENCES.find((s) => s.id === v).en, 'long')]; break;
+      case 'read': view = [head('What does this line say?'), big(line.line), opts(step.options, (v) => SENTENCES.find((s) => s.id === v).en, 'long')]; break;
       case 'type': case 'repeat':
         view = [head(step.type === 'type' ? `Write "${label(w)}" in Bollese` : 'Laugh for longer'), step.type === 'repeat' && h('p', { class: 'sub' }, 'Chi is laughing and ChiChi is extended laughter. Write one longer than that.'),
           ...writer(step.type === 'type')];
         break;
       case 'build':
-        view = [head(`Say: "${line.en}"`), h('p', { class: 'sub' }, line.form.length === 2 ? 'The thing first, then what it is.' : 'Who, then the action, then the target.'), ...builder()];
+        view = [head(`Say: "${line.en}"`), h('p', { class: 'sub' }, 'Any order works.'), ...builder()];
         break;
       case 'pairs': {
         let pick = null, left = step.words.length;
@@ -245,15 +252,23 @@ function run(steps, { title, after }) {
         view = [head('Match each word to its meaning'), h('div', { class: 'pairs' }, h('div', {}, step.words.map((i) => cell(i, 0))), h('div', {}, flip.map((i) => cell(i, 1))))];
         break;
       }
+      case 'rule': view = [head(step.title), h('p', { class: 'means rule' }, step.text), h('ul', { class: 'show' }, step.show.map(([f, e]) => h('li', {}, word(f), h('span', {}, e))))]; break;
+      case 'mood': view = [head('How is this line said?'), big(step.line), opts(step.options, (v) => label(ALL.get(v)))]; break;
+      case 'feel': {
+        const mean = (f, kind) => label([...ALL.values()].find((m) => m.kind === kind && m.form === f)).toLowerCase();
+        view = [head('Which word fits?'), h('p', { class: 'means rule' }, `The middle vowel is ${mean(step.vowel, 'vowel')}. The last letter is ${mean(step.end, 'ending')}.`), opts(step.options, (v) => word(ALL.get(v).form), 'words')];
+        break;
+      }
+      case 'setup': view = [h('div', { class: 'meet' }, bolle('speaker'), h('div', {}, head(title.replace('Talk: ', '')), h('p', { class: 'means rule' }, chat.setup), h('p', { class: 'sub' }, 'It speaks first. You are told what to say, and you say it in Bollese.')))]; break;
+      case 'end': view = [head('What you both said'), h('ol', { class: 'script' }, chat.turns.map((t) => bubbles(t)))]; break;
       case 'talk': {
-        const past = TALKS[step.talk].slice(Math.max(0, step.turn - 1), step.turn);
-        const meaning = h('span', { class: 'sub', hidden: true }, turn.en);
-        const hint = h('button', { class: 'link', onclick: () => { meaning.hidden = false; hint.remove(); panel.querySelector('h1').focus(); } }, 'What did it say?');
+        const meaning = h('span', { class: 'sub', hidden: !step.again }, turn.en);
+        const hint = !step.again && h('button', { class: 'link', onclick: () => { meaning.hidden = false; hint.remove(); panel.querySelector('h1').focus(); } }, 'What did it say?');
         view = [h('div', { class: 'talk' },
-          past.map((t) => [h('p', { class: 'line past' }, h('span', { class: 'who' }, 'Bolle'), word(t.says)), h('p', { class: 'line past you' }, h('span', { class: 'who' }, 'You'), word(t.ok[0]))]),
+          step.turn > 0 && h('ol', { class: 'script', 'aria-label': 'Just said' }, bubbles(chat.turns[step.turn - 1])),
           turn.scene && h('p', { class: 'sub' }, turn.scene),
           h('div', { class: 'speaks' }, bolle('speaker'), h('div', {}, h('p', { class: 'bol', translate: 'no', 'aria-label': `The Bolle says: ${spoken(turn.says)}`, role: 'text' }, turn.says), meaning, hint))),
-          head(turn.goal || 'What do you reply?'),
+          head(turn.goal),
           ...(step.mode === 'pick' ? [opts(step.options, (v) => word(v), 'long replies')] : step.mode === 'build' ? builder() : writer(true))];
         break;
       }
@@ -295,7 +310,9 @@ function finish(L, { seen, missed, slips }) {
 function lesson(id) {
   const L = LESSONS.find((l) => l.id === id);
   if (!L || !unlocked(id)) return stop(L ? 'That hatch is still locked' : 'No hatch by that name', L ? 'Open the ones above it first.' : 'It may have been moved.');
-  run(buildLesson(id), { title: L.title, after: (r) => finish(L, r) });
+  // Words added to a lesson after this player finished it are introduced before the group's quiz.
+  const late = L.quiz ? UNITS.find((u) => u.lessons.includes(L)).lessons.flatMap((l) => l.words).filter((w) => !save.words[w]) : [];
+  run([...late.map((w) => ({ type: 'intro', word: w })), ...buildLesson(id)], { title: L.title, after: (r) => finish(L, r) });
 }
 function review() {
   const known = Object.keys(save.words).filter((id) => ALL.has(id));
